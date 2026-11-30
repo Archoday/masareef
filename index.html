@@ -2656,7 +2656,14 @@ function paintLocalStatus(){
   st==="unsupported"?`<p class="error">${l("هذا المتصفح لا يشغّل النموذج على الجهاز. يحتاج Safari على iOS 26 أو أحدث.","This browser can’t run the model on device. It needs Safari on iOS 26 or later.")}</p>`:
   st==="error"?`<p class="error">${l("تعذّر التجهيز. قد تكون ذاكرة الجهاز لا تكفي هذا النموذج أو انقطع الاتصال. جرّب النموذج الأخف أو أعد المحاولة على Wi‑Fi.","Couldn’t prepare it. The device may lack memory for this model, or the connection dropped. Try the lighter model or retry on Wi‑Fi.")}</p>`:
   conf.enabled?`<p class="hint">${l("مفعّل. يجهز تلقائيًا عند فتح «مصروف جديد».","On. It warms up when you open New expense.")}</p>`:"";
- const on=$("localAiOn");if(on){on.disabled=st==="loading"||st==="unsupported";on.querySelector("span").textContent=st==="ready"?l("جاهز","Ready"):conf.enabled?l("جهّزه الآن","Prepare now"):l("حمّل وفعّل","Download and turn on")}
+ const on=$("localAiOn");
+ if(on){
+  // once ready the main button just closes the sheet, and turning it off becomes available
+  const ready=st==="ready";
+  on.disabled=st==="loading"||st==="unsupported";on.dataset.action=ready?"close":"localAiOn";
+  on.innerHTML=ic(ready?"check":"download")+`<span>${ready?l("تم","Done"):conf.enabled?l("جهّزه الآن","Prepare now"):l("حمّل وفعّل","Download and turn on")}</span>`;
+  if(ready&&!document.querySelector('[data-action="localAiOff"]'))on.insertAdjacentHTML("afterend",`<button type="button" class="btn ghost" data-action="localAiOff">${l("أوقفه واحذف التحميل","Turn off and delete download")}</button>`);
+ }
 }
 function openLocalAI(){
  const conf=localConf(),cur=conf.model||LOCAL_MODELS[0][0];
