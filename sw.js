@@ -3,7 +3,7 @@
 // One cache per Pages project, even on the same GitHub account.
 const base = self.registration.scope;
 const prefix = "masareef-home:" + base + ":";
-const cacheName = prefix + "v27";
+const cacheName = prefix + "v28";
 // The on-device AI library (about 7 MB) is kept in its own cache so app updates don't download it again.
 const vendorCache = "masareef-vendor:" + base + ":web-llm-0.2.89";
 const vendorBase = new URL("vendor/", base).href;

@@ -1685,6 +1685,26 @@ function paintTransfer(){
 }
 function acctSum(rows,kind,emergency){return rows.reduce((a,r)=>a+(r.e.kind===kind&&isEmergencyAcct(r.e)===emergency?r.e.amount:0),0)}
 
+// a plan kept next to the app (plan.json in the same folder) is applied once, on a phone that has none yet;
+// after that the plan lives on the phone and editing it in the app is what counts
+async function loadHousePlan(){
+ if(demo||state.plan||dataFault)return;
+ let d;
+ try{const res=await fetch("plan.json",{cache:"no-store"});if(!res.ok)return;d=await res.json()}catch{return}
+ if(!d||!validPlan(d.plan))return;
+ await updateState(s=>{
+  if(s.plan)return s;
+  s.plan=d.plan;
+  for(const x of Array.isArray(d.subcategories)?d.subcategories:[]){
+   const c=s.categories.find(c=>c.id===x.cat);if(!c||!x.id||!x.name)continue;
+   const have=c.children.find(k=>k.id===x.id);
+   if(have)have.name=String(x.name).slice(0,80);else c.children.push({id:String(x.id).slice(0,40),name:String(x.name).slice(0,80)});
+  }
+  return s;
+ });
+ render();toast(l("حُمّلت خطتك","Your plan is loaded"));
+}
+
 // ---------- shell ----------
 let lastHero=null,prevView="home";
 const TAB_TITLES=()=>({home:l("مصاريف البيت","Household"),ledger:l("السجل","Activity"),budget:l("الخطة","Plan"),insights:l("التحليل","Insights"),settings:l("الإعدادات","Settings")});
@@ -3275,6 +3295,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 reloadReal();
 document.body.classList.add("launch");setTimeout(()=>document.body.classList.remove("launch"),1400);
 if(location.hash==="#demo")toggleDemo(true);else render();
+if(location.hash!=="#demo")loadHousePlan();
 if("serviceWorker" in navigator&&["http:","https:"].includes(location.protocol)){
  navigator.serviceWorker.register("./sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{offlineReady=true;if(view==="settings")render()}).catch(()=>{offlineReady=false});
 }
