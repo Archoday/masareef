@@ -2452,7 +2452,8 @@ async function loadLocalAI(model=localConf().model||LOCAL_MODELS[0][0]){
    let worker=null;
    try{worker=new Worker(new URL("vendor/llm-worker.js",document.baseURI),{type:"module"});localEngine=await webllm.CreateWebWorkerMLCEngine(worker,model,progress)}
    catch(err){try{worker?.terminate()}catch{}if(!/gpu|adapter|device|worker|module/i.test(String(err?.message||err)))throw err;localEngine=await webllm.CreateMLCEngine(model,progress)}
-   localModel=model;localStatus={state:"ready",progress:1,text:""};setLocalConf({enabled:true,model});paintLocalStatus();return localEngine;
+   localModel=model;localStatus={state:"ready",progress:1,text:""};setLocalConf({enabled:true,model});
+   render();paintLocalStatus();return localEngine;   // refresh the Settings row behind the sheet too
   }catch(err){
    localEngine=null;localStatus={state:"error",progress:0,text:String(err?.message||err)};paintLocalStatus();throw err;
   }finally{localLoading=null}
