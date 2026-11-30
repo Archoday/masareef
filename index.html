@@ -2000,7 +2000,7 @@ function adviceView(book,c,s){
  const modelName=cloudProvider(conf)==="gemini"?String(conf.gmodel||G_DEFAULTS.flash).replace(/^gemini-/,"Gemini ").replace(/-latest$/,"").replace(/-/g," ").replace(/\bflash\b/i,"Flash").replace(/\blite\b/i,"Lite"):(AI_MODELS().find(m=>m[0]===conf.model)||AI_MODELS()[0])[1];
  const qs=[l("كيف أدائي في هذه الدورة؟","How am I doing this cycle?"),l("أين أستطيع أن أوفّر؟","Where can I save?"),l("هل أنا على مسار هدف التوفير؟","Am I on track for my savings goal?")];
  if(!cloudOn(conf))return sec(l("نصيحة بالذكاء الاصطناعي","AI advice"),`<div class="empty">${tileIcon("spark")}<p>${l("أضف مفتاح Gemini أو Claude لتحصل على نصيحة مبنية على أرقام هذه الدورة. يُحفظ المفتاح على هذا الجهاز فقط.","Add a Gemini or Claude key to get advice based on this cycle’s numbers. The key stays on this device.")}</p>${button("aiSetup",l("أضف المفتاح","Add key"),"lock","btn primary small")}</div>`,{pad:true});
- const out=aiBusy?`<div class="thinking" role="status">${ic("spark")}<span>${l(`يحلّل ${who} أرقام الدورة… يستغرق ذلك عادة بضع ثوانٍ.`,`${who} is reading this cycle’s numbers… this usually takes a few seconds.`)}</span></div>`:aiError?`<p class="error" role="alert">${esc(aiError)}</p>`:forThis?`<div class="ai-out">${aiFormat(forThis.text)}</div><p class="ai-meta">${esc(forThis.q)}${sep()}${esc(new Intl.DateTimeFormat(l("ar-AE","en-GB"),{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Dubai"}).format(forThis.at))}</p>`:`<div class="ai-start"><p>${l(`يقرأ ${who} أرقام دورتك كاملة: الإنفاق مقابل كل بند، والالتزامات، والتوفير، ويعطيك أهم ما يجب أن تنتبه له وخطوة واحدة تفعلها الآن.`,`${who} reads your whole cycle — spending against each line, commitments, savings — and gives you what matters most and one step to take now.`)}</p>${button("aiAsk",l("حلّل دورتي","Analyse my cycle"),"spark","btn primary","data-q=\""+esc(ANALYSE_Q())+"\"")}<p class="hint">${l(`يُرسل إلى ${who} ملخص أرقام الدورة فقط، دون ملاحظاتك.`,`Only this cycle’s summarised numbers are sent to ${who}, never your notes.`)}</p></div>`;
+ const out=aiBusy?`<div class="thinking" role="status">${ic("spark")}<span>${l(`يحلّل ${who} أرقام الدورة… يستغرق ذلك عادة بضع ثوانٍ.`,`${who} is reading this cycle’s numbers… this usually takes a few seconds.`)}</span></div>`:aiError?`<p class="error" role="alert">${esc(aiError)}</p><div class="btn-row">${button("aiAsk",l("حاول مرة ثانية","Try again"),"spark","btn ghost",`data-q="${esc(aiLastQ||ANALYSE_Q())}"`)}</div>`:forThis?`<div class="ai-out">${aiFormat(forThis.text)}</div><p class="ai-meta">${esc(forThis.q)}${sep()}${esc(new Intl.DateTimeFormat(l("ar-AE","en-GB"),{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Dubai"}).format(forThis.at))}</p>`:`<div class="ai-start"><p>${l(`يقرأ ${who} أرقام دورتك كاملة: الإنفاق مقابل كل بند، والالتزامات، والتوفير، ويعطيك أهم ما يجب أن تنتبه له وخطوة واحدة تفعلها الآن.`,`${who} reads your whole cycle — spending against each line, commitments, savings — and gives you what matters most and one step to take now.`)}</p>${button("aiAsk",l("حلّل دورتي","Analyse my cycle"),"spark","btn primary","data-q=\""+esc(ANALYSE_Q())+"\"")}<p class="hint">${l(`يُرسل إلى ${who} ملخص أرقام الدورة فقط، دون ملاحظاتك.`,`Only this cycle’s summarised numbers are sent to ${who}, never your notes.`)}</p></div>`;
  return sec(l(`تحليل ${who}`,`${who} analysis`),out,{pad:true,caption:`${modelName}${sep()}${l("يحتاج اتصالًا بالإنترنت","Needs an internet connection")}`})+
  sec(l(`اسأل ${who}`,`Ask ${who}`),`<div class="ai-ask"><div class="chips">${qs.map((q,i)=>`<button type="button" class="chip" data-action="aiAsk" data-q="${esc(q)}" ${aiBusy?"disabled":""}>${esc(q)}</button>`).join("")}</div><label class="sr" for="aiQ">${l("سؤالك","Your question")}</label><textarea id="aiQ" maxlength="400" dir="auto" placeholder="${l("أو اكتب سؤالك عن مصاريفك…","Or write your own question…")}"></textarea>${button("aiAsk",l(`اسأل ${who}`,`Ask ${who}`),"spark","btn primary",aiBusy?"disabled":"")}</div>`,{pad:true})+
  `<div class="btn-row">${button("aiSetup",l("إعدادات الذكاء الاصطناعي","AI settings"),"lock","btn ghost small")}</div>`;
@@ -2011,7 +2011,9 @@ function aiFormat(text){
   if(item){if(!inList){html+="<ul>";inList=true}html+=`<li>${body}</li>`}else{if(inList){html+="</ul>";inList=false}html+=`<p>${body}</p>`}}
  return html+(inList?"</ul>":"");
 }
+let aiLastQ="";
 async function askAI(question){
+ aiLastQ=question;
  if(!cloudOn()){openAiSetup();return}
  const book=buildLedger(state),c=current(book);if(!c)return;
  const s=snapshot(state,book,c),summary=aiSummary(book,c,s);
@@ -2184,13 +2186,22 @@ function geminiError(status,data){
  if(status===401||status===403)return l("هذا المفتاح لا يملك صلاحية استخدام Gemini. أنشئ مفتاحًا جديدًا من aistudio.google.com.","This key can’t use Gemini. Create a new one at aistudio.google.com.");
  if(status===429)return l("وصلت حدّ الطلبات المجاني مؤقتًا. جرّب بعد دقيقة.","Free request limit reached for now. Try again in a minute.");
  if(status===404)return l("نموذج Gemini المختار لم يعد متاحًا. افتح إعدادات الذكاء الاصطناعي واحفظها من جديد.","The chosen Gemini model is no longer available. Open AI settings and save again.");
- if(status>=500)return l("Gemini مشغول الآن. جرّب بعد قليل.","Gemini is busy right now. Try again shortly.");
+ if(status>=500)return l(`Gemini مشغول الآن (${status}). جرّب بعد دقيقة.`,`Gemini is busy right now (${status}). Try again in a minute.`);
  return m||l("لم يصل ردّ من Gemini.","Gemini didn’t answer.");
 }
 function claudeError(status,data){
  return status===401?l("المفتاح غير صحيح. راجعه في إعدادات الذكاء الاصطناعي.","The key was rejected. Check it in AI settings."):status===429?l("تجاوزت حد الطلبات مؤقتًا. حاول بعد دقيقة.","Rate limit reached. Try again in a minute."):status===400&&/credit/i.test(JSON.stringify(data))?l("رصيد حساب Claude API لا يكفي.","Your Claude API account has no credit left."):(data?.error?.message||l("لم يصل ردّ من Claude.","Claude didn’t answer."));
 }
-async function geminiCall(model,body,key){
+// Google answers 500/503 when a model is overloaded: wait a moment and retry, then try the other Flash model
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function geminiCall(model,body,key,alt=""){
+ const busy=err=>err.status>=500;
+ try{return await geminiOnce(model,body,key)}catch(err){if(!busy(err))throw err}
+ await sleep(1500);
+ try{return await geminiOnce(model,body,key)}catch(err){if(!busy(err)||!alt||alt===model)throw err}
+ return geminiOnce(alt,body,key);
+}
+async function geminiOnce(model,body,key){
  let res;
  try{res=await fetch(`${GEMINI_API}/models/${encodeURIComponent(model)}:generateContent`,{method:"POST",headers:{"content-type":"application/json","x-goog-api-key":key},body:JSON.stringify(body)})}
  catch{throw Object.assign(new Error(offlineMsg("Gemini")),{network:true})}
@@ -2207,13 +2218,14 @@ async function cloudText({system,user,fast=false,maxTokens=1200,schema=null}){
  if(!p)throw new Error(l("أضف مفتاح Gemini أو Claude من الإعدادات أولًا.","Add a Gemini or Claude key in Settings first."));
  if(p==="gemini"){
   const model=fast?(c.glite||c.gmodel||G_DEFAULTS.lite):(c.gmodel||G_DEFAULTS.flash);
+  const alt=fast?(c.gmodel||G_DEFAULTS.flash):(c.glite||G_DEFAULTS.lite);
   const base={systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:user}]}],generationConfig:{temperature:fast?0:0.4,maxOutputTokens:Math.max(2048,maxTokens*3)}};
   if(schema){
-   try{return await geminiCall(model,{...base,generationConfig:{...base.generationConfig,responseFormat:{text:{mimeType:"application/json",schema}}}},c.gkey)}
+   try{return await geminiCall(model,{...base,generationConfig:{...base.generationConfig,responseFormat:{text:{mimeType:"application/json",schema}}}},c.gkey,alt)}
    catch(err){if(err.status!==400||/API_KEY/i.test(JSON.stringify(err.raw||"")))throw err}
    // an API version without structured output: the prompt already asks for JSON only
   }
-  return geminiCall(model,base,c.gkey);
+  return geminiCall(model,base,c.gkey,alt);
  }
  let res;
  try{res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":c.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
