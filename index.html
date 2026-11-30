@@ -687,6 +687,16 @@ details.more #when,details.more .field input,details.more .field textarea,detail
 .plink:empty{display:none}
 .plink .warn{color:var(--near)}
 .due-link.first{border-top:0;margin-top:0}
+/* AI setup sheets: clear spacing between the explanation, the key field and its note */
+.stack{display:grid;gap:var(--s5)}
+.stack>*{margin:0}
+.ai-what{margin:0;font-size:var(--t-body);line-height:1.7;color:var(--ink)}
+.field-wrap{display:grid;gap:var(--s2)}
+.field-wrap .hint{margin:0;padding-inline:var(--s1)}
+.sent-note{display:flex;gap:var(--s2);align-items:flex-start;margin:0;padding:var(--s3) var(--s4);border-radius:var(--r-control);background:var(--fill)}
+.sent-note .ic{width:15px;height:15px;flex:none;margin-top:3px;color:var(--muted)}
+.lstatus{margin-top:var(--s3)}
+.lstatus .hint{margin:var(--s2) 0 0}
 
 /* ---------- motion ----------
    Every rule answers one of: where am I (navigation), what changed (feedback), what is this (one launch reveal).
@@ -2262,19 +2272,20 @@ let aiDraft=null;
 function openAiSetup(){
  const c=aiConf();
  aiDraft={provider:cloudProvider(c)||"gemini",gkey:c.gkey||"",key:c.key||"",model:c.model||AI_MODELS()[0][0]};
- formSheet(l("الذكاء الاصطناعي السحابي","Cloud AI"),`<div class="seg" role="group" aria-label="${l("المزوّد","Provider")}" id="aiProv">${[["gemini","Gemini"],["claude","Claude"]].map(([id,n])=>`<button type="button" data-action="aiProvider" data-id="${id}" aria-pressed="${aiDraft.provider===id}">${n}</button>`).join("")}</div><div id="aiProvBody"></div>
- <p class="hint">${l("يُرسل عند فهم الكلام: الجملة وأسماء الفئات والكلمات التي علّمتها للتطبيق. وعند النصيحة: ملخص أرقام الدورة. لا تُرسل ملاحظاتك ولا نسختك الاحتياطية.","When reading speech it sends the sentence, your category names and the words you taught the app. For advice, a summary of the cycle’s numbers. Never your notes or backup.")}</p>`,saveAiSetup,l("احفظ","Save"));
+ formSheet(l("الذكاء الاصطناعي السحابي","Cloud AI"),`<div class="seg" role="group" aria-label="${l("المزوّد","Provider")}" id="aiProv">${[["gemini","Gemini"],["claude","Claude"]].map(([id,n])=>`<button type="button" data-action="aiProvider" data-id="${id}" aria-pressed="${aiDraft.provider===id}">${n}</button>`).join("")}</div><div id="aiProvBody" class="stack"></div>
+ <p class="hint sent-note">${ic("lock")}<span>${l("يُرسل عند فهم الكلام: الجملة وأسماء الفئات والكلمات التي علّمتها للتطبيق. وعند النصيحة: ملخص أرقام الدورة. لا تُرسل ملاحظاتك ولا نسختك الاحتياطية، والمفتاح يبقى على هذا الجهاز.","When reading speech it sends the sentence, your category names and the words you taught the app. For advice, a summary of the cycle’s numbers. Never your notes or backup; the key stays on this device.")}</span></p>`,saveAiSetup,l("احفظ","Save"));
  paintAiProvider();
 }
 function paintAiProvider(){
  const box=$("aiProvBody");if(!box||!aiDraft)return;
  document.querySelectorAll("#aiProv [data-action=aiProvider]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===aiDraft.provider)));
  syncSegs($("sheet"));
- box.innerHTML=aiDraft.provider==="gemini"?`<p class="hint">${l("يفهم جمل مصاريفك ويراجع قراءة التطبيق لها، ويعطيك نصيحة على أرقام الدورة. المفتاح من aistudio.google.com ← Get API key، ويعمل مجانًا ضمن حدود يومية. في المفتاح المجاني تستخدم Google ما يُرسل لتحسين خدماتها.","Reads your expense sentences, cross-checks the app’s reading, and advises on the cycle. Get a key at aistudio.google.com → Get API key; it’s free within daily limits. With a free key, Google uses what’s sent to improve its services.")}</p>
- ${field(l("مفتاح Gemini API","Gemini API key"),`<input id="gKeyIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="AIza…" value="${esc(aiDraft.gkey)}">`)}
- <p class="hint">${l("يختار التطبيق من قائمة مفتاحك نموذج <bdi>Flash</bdi> للنصيحة، ونموذج <bdi>Flash-Lite</bdi> لفهم الكلام، فلا يتعطّل حين تغيّر Google أسماء النماذج.","The app picks Flash for advice and Flash-Lite for speech from your key’s own model list, so it keeps working when Google renames models.")}</p>`:
- `<p class="hint">${l("المفتاح من platform.claude.com، وتُحسب التكلفة على حسابك. النصيحة عادة أقل من 0.05 دولار، وفهم جملة أقل من ذلك بكثير.","Get a key at platform.claude.com; usage is billed to your account. Advice usually costs under $0.05, reading a sentence far less.")}</p>
- ${field(l("مفتاح Claude API","Claude API key"),`<input id="aiKeyIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="sk-ant-…" value="${esc(aiDraft.key)}">`)}
+ box.innerHTML=aiDraft.provider==="gemini"?`<p class="ai-what">${l("يقرأ جمل مصاريفك ويراجع قراءة التطبيق لها، ويعطيك نصيحة على أرقام الدورة.","Reads your expense sentences, checks the app’s reading of them, and advises on the cycle’s numbers.")}</p>
+ <div class="field-wrap">${field(l("مفتاح Gemini API","Gemini API key"),`<input id="gKeyIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="AIza…" value="${esc(aiDraft.gkey)}">`)}
+ <p class="hint">${l("من <bdi>aistudio.google.com</bdi> ← <bdi>Get API key</bdi>. مجاني ضمن حدود يومية، ويستخدم Google ما يُرسل بالمفتاح المجاني لتحسين خدماته. يختار التطبيق النماذج من قائمة مفتاحك، فلا يتعطّل حين تتغيّر أسماؤها.","From aistudio.google.com → Get API key. Free within daily limits; with a free key Google uses what’s sent to improve its services. The app picks models from your key’s own list, so renamed models don’t break it.")}</p></div>`:
+ `<p class="ai-what">${l("يقرأ جمل مصاريفك ويعطيك نصيحة على أرقام الدورة، والتكلفة على حسابك.","Reads your expense sentences and advises on the cycle’s numbers; usage is billed to your account.")}</p>
+ <div class="field-wrap">${field(l("مفتاح Claude API","Claude API key"),`<input id="aiKeyIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" placeholder="sk-ant-…" value="${esc(aiDraft.key)}">`)}
+ <p class="hint">${l("من <bdi>platform.claude.com</bdi>. النصيحة عادة أقل من 0.05 دولار، وفهم جملة أقل من ذلك بكثير.","From platform.claude.com. Advice usually costs under $0.05, reading a sentence far less.")}</p></div>
  ${group(l("نموذج النصيحة","Advice model"),`<div class="inset" style="margin:0">${AI_MODELS().map(([id,name,d])=>`<label class="row"><span class="row-main"><span class="row-title"><bdi>${esc(name)}</bdi></span><span class="row-sub">${esc(d)}</span></span><input type="radio" name="aiModel" value="${id}" ${aiDraft.model===id?"checked":""} class="radio"></label>`).join("")}</div>`)}`;
 }
 function syncAiDraft(){
@@ -2519,7 +2530,7 @@ function openMulti(text,pre=null){
  stopDictation();clearTimeout(cloudTimer);cloudSeq++;
  const items=heuristicUnderstand(text).map(x=>x.known?x:{...x,cat:"",sub:""});
  multi={text,items,pay:draft?.pay||lastPay(),thinking:"",alt:null,err:""};
- formSheet(l("راجع المصاريف","Review expenses"),`<div id="multiBody"></div>`,saveMulti,l("احفظ","Save"));
+ formSheet(l("راجع المصاريف","Review expenses"),`<div id="multiBody" class="stack"></div>`,saveMulti,l("احفظ","Save"));
  const conf=localConf(),cloud=cloudOn()&&online();
  const localUseful=(!items.length||items.some(x=>!x.cat&&x.norm))&&(localReady()||(conf.enabled&&localSupported()));
  if(!pre&&!cloud&&!localUseful){paintMulti();return}
@@ -2652,7 +2663,7 @@ async function aiSuggestOne(v,phrase){
 function paintLocalStatus(){
  const box=$("localAiStatus");if(!box)return;
  const st=localStatus.state,conf=localConf(),pctv=Math.round(localStatus.progress*100);
- box.innerHTML=st==="loading"?`<div class="lprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pctv}"><i style="width:${pctv}%"></i></div><p class="hint">${l("جارٍ التحميل والتجهيز ","Downloading and preparing ")}<span class="num">${pctv}%</span>. ${l("أبقِ التطبيق مفتوحًا على Wi‑Fi. التحميل مرة واحدة فقط.","Keep the app open on Wi‑Fi. This happens once.")}</p>`:
+ box.innerHTML=st==="loading"?`<div class="lprog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pctv}"><i style="width:${pctv}%"></i></div><p class="hint">${l("جارٍ التحميل والتجهيز ","Downloading and preparing ")}<span class="num" dir="ltr">${pctv}%</span>. ${l("أبقِ التطبيق مفتوحًا على Wi‑Fi. التحميل مرة واحدة فقط.","Keep the app open on Wi‑Fi. This happens once.")}</p>`:
   st==="ready"?`<p class="lok">${ic("check")}<span>${l("جاهز ويعمل على هذا الجهاز","Ready on this device")}: ${esc((LOCAL_MODELS.find(m=>m[0]===localModel)||LOCAL_MODELS[0])[1])}</span></p>`:
   st==="unsupported"?`<p class="error">${l("هذا المتصفح لا يشغّل النموذج على الجهاز. يحتاج Safari على iOS 26 أو أحدث.","This browser can’t run the model on device. It needs Safari on iOS 26 or later.")}</p>`:
   st==="error"?`<p class="error">${l("تعذّر التجهيز. قد تكون ذاكرة الجهاز لا تكفي هذا النموذج أو انقطع الاتصال. جرّب النموذج الأخف أو أعد المحاولة على Wi‑Fi.","Couldn’t prepare it. The device may lack memory for this model, or the connection dropped. Try the lighter model or retry on Wi‑Fi.")}</p>`:
