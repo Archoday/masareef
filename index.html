@@ -3212,7 +3212,7 @@ function plannedPath(p=planOf()){
  const goal=p.events.filter(e=>e.kind==="goal").map(e=>e.month).sort().at(-1)||monthShift(p.start,36);
  const n=Math.max(1,monthsBetween(p.start,goal)),pts=[];let bal=0;
  for(let i=0;i<=n;i++){const m=monthShift(p.start,i),mm=Number(m.slice(5));
-  bal+=stepAt(p.savings,m)+p.bonuses.filter(b=>b.month===mm).reduce((a,b)=>a+b.amount,0)-p.events.filter(e=>e.kind==="out"&&e.month===m).reduce((a,e)=>a+e.amount,0);
+  bal+=stepAt(p.savings,m)+p.bonuses.filter(b=>b.month===mm).reduce((a,b)=>a+b.amount,0)+p.events.filter(e=>e.month===m&&(e.kind==="in"||e.kind==="out")).reduce((a,e)=>a+(e.kind==="in"?e.amount:-e.amount),0);
   pts.push({m,bal});}
  return pts;
 }
