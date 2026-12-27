@@ -2872,6 +2872,7 @@ function entryRow(r,book,withDate=false){
 // ---------- GitHub backup: a copy of the records in the user's own private repository ----------
 // The phone stays the source of truth. After each change the full backup JSON (the same file as
 // "Download a backup") is written to masareef-backup.json in a private repo; git keeps every version.
+// Commit messages carry UAE time (UTC+4, no daylight saving).
 // The token lives only under its own storage key, so it is never part of a backup or a restore.
 const GH_KEY="masareef.elbeit.github",GH_FILE="masareef-backup.json",GH_API="https://api.github.com";
 let ghTimer=0,ghBusy=null,ghAgain=false;
@@ -2917,7 +2918,7 @@ async function ghPut(content){
  const c=ghConf();let sha=c.sha||"";
  for(let attempt=0;attempt<2;attempt++){
   if(!sha||attempt){const head=await ghFetch(ghPath(c));if(head.status===404)sha="";else if(head.ok)sha=(await head.json()).sha||"";else throw new Error(ghError(head))}
-  const res=await ghFetch(ghPath(c),{method:"PUT",body:{message:l("نسخة ","Backup ")+new Date().toISOString().slice(0,16).replace("T"," "),content:ghB64(content),...(sha?{sha}:{})}});
+  const res=await ghFetch(ghPath(c),{method:"PUT",body:{message:l("نسخة ","Backup ")+new Date(Date.now()+4*3600e3).toISOString().slice(0,16).replace("T"," ")+l(" بتوقيت الإمارات"," UAE time"),content:ghB64(content),...(sha?{sha}:{})}});
   if(res.ok)return (await res.json())?.content?.sha||"";
   if(res.status===409||res.status===422){sha="";continue}
   throw new Error(ghError(res));
