@@ -2824,7 +2824,7 @@ function settingsView(){
  group2(l("التطبيق","App"),row("categories","layers",l("الفئات والفروع","Categories and subcategories"))+row("payments","card",l("طرق الدفع","Payment methods"))+
   `<label class="row"><span class="ico soft">${ic("gauge")}</span><span class="row-main"><span class="row-title">${l("مرجع التوقّع","Forecast reference")}</span><span class="row-sub">${l("أساس توقّع الإنفاق حتى الراتب","What the payday forecast is based on")}</span></span><select id="baseChoice">${[["auto",l("تلقائي","Automatic")],["1",l("آخر دورة","Last cycle")],["3",l("آخر ٣ دورات","Last 3 cycles")]].map(([v,n])=>option(v,n,state.baseline)).join("")}</select></label>`+
   row("language","globe",l("اللغة","Language"),"",l("العربية","English"),`aria-label="${l("اللغة: العربية. التبديل إلى English","Language: English. Switch to العربية")}"`))+
- group2(l("بياناتك","Your data"),row("backup","download",l("نزّل نسخة احتياطية","Download a backup"),l("ملف JSON بكل الحركات والإعدادات","A JSON file with every transaction and setting"))+row("restore","backup",l("استعد نسخة","Restore a backup"),l("تستبدل السجل الحالي بعد تأكيدك","Replaces current records after you confirm"))+(dataFault&&!demo?row("raw","download",l("نزّل السجل غير المقروء","Download unreadable data")):""),l("تبقى بياناتك على هذا الجهاز فقط. نزّل نسخة احتياطية بين حين وآخر.","Your data stays on this device only. Download a backup now and then."))+
+ group2(l("بياناتك","Your data"),row("backup","download",l("نزّل نسخة احتياطية","Download a backup"),l("ملف JSON بكل الحركات والإعدادات","A JSON file with every transaction and setting"))+row("restore","backup",l("استعد نسخة","Restore a backup"),l("تستبدل السجل الحالي بعد تأكيدك","Replaces current records after you confirm"))+row("gitSetup","backup",l("نسخ تلقائي على GitHub","Automatic GitHub backup"),l("نسخة في مستودعك الخاص بعد كل تعديل","A copy in your private repository after each change"),ghLabel())+(dataFault&&!demo?row("raw","download",l("نزّل السجل غير المقروء","Download unreadable data")):""),ghOn()?l("تُنسخ بياناتك تلقائيًا إلى مستودعك الخاص على GitHub.","Your data is copied to your private GitHub repository automatically."):l("تبقى بياناتك على هذا الجهاز فقط. نزّل نسخة احتياطية بين حين وآخر.","Your data stays on this device only. Download a backup now and then."))+
  group2(l("هذا الجهاز","This device"),row(demo?"exitDemo":"demo","play",demo?l("العودة إلى حسابي","Back to my account"):l("جرّب ببيانات تجريبية","Try sample data"),demo?"":l("لا تمسّ سجلك الحقيقي","Leaves your real records untouched"))+row("installHelp","device",l("ثبّته على iPhone","Install on iPhone"),offline));
 }
 function openPayments(){
@@ -2869,6 +2869,137 @@ function entryRow(r,book,withDate=false){
  return `<button type="button" class="entry${fresh?" fresh":""}" data-action="details" data-id="${e.id}"><span class="entry-icon" style="--tone:${tone}">${ic(icon)}</span><span class="entry-main"><span class="entry-title">${esc(entryLabel(e))}</span><span class="entry-sub">${esc(sub)}</span></span>${signedMoney(e)}</button>`;
 }
 
+// ---------- GitHub backup: a copy of the records in the user's own private repository ----------
+// The phone stays the source of truth. After each change the full backup JSON (the same file as
+// "Download a backup") is written to masareef-backup.json in a private repo; git keeps every version.
+// The token lives only under its own storage key, so it is never part of a backup or a restore.
+const GH_KEY="masareef.elbeit.github",GH_FILE="masareef-backup.json",GH_API="https://api.github.com";
+let ghTimer=0,ghBusy=null,ghAgain=false;
+function ghConf(){try{return JSON.parse(localStorage.getItem(GH_KEY))||{}}catch{return {}}}
+function setGhConf(v){try{v?localStorage.setItem(GH_KEY,JSON.stringify(v)):localStorage.removeItem(GH_KEY)}catch{}}
+function ghOn(){const c=ghConf();return !!(c.repo&&c.token)}
+function ghRepo(v){const m=String(v||"").trim().replace(/^https?:\/\/(www\.)?github\.com\//i,"").replace(/\.git$/i,"").replace(/\/+$/,"").match(/^([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})$/);return m?m[1]+"/"+m[2]:""}
+function ghHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+":"+s.length}
+function ghB64(s){const b=new TextEncoder().encode(s);let out="";for(let i=0;i<b.length;i+=0x8000)out+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(out)}
+function ghTime(ts){try{return new Intl.DateTimeFormat(l("ar-AE-u-nu-latn","en-GB"),{day:"numeric",month:"short",hour:"numeric",minute:"2-digit",timeZone:"Asia/Dubai"}).format(ts)}catch{return dayText(ts)}}
+function ghPath(c=ghConf()){return `/repos/${c.repo}/contents/${GH_FILE}`}
+async function ghFetch(path,{method="GET",body,raw=false,token}={}){
+ const t=token||ghConf().token,ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),20000);
+ try{
+  return await fetch(GH_API+path,{method,signal:ctl.signal,cache:"no-store",
+   headers:{Authorization:"Bearer "+t,Accept:raw?"application/vnd.github.raw+json":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(body?{"Content-Type":"application/json"}:{})},
+   body:body?JSON.stringify(body):undefined});
+ }catch(err){throw new Error(err?.name==="AbortError"?l("انتهت مهلة الاتصال بـ GitHub.","GitHub took too long to answer."):l("تعذّر الوصول إلى GitHub. تحقّق من الإنترنت.","Could not reach GitHub. Check your connection."))}
+ finally{clearTimeout(timer)}
+}
+function ghError(res){
+ if(res.status===401)return l("المفتاح غير صالح أو انتهت مدته. أنشئ مفتاحًا جديدًا.","The token is invalid or expired. Create a new one.");
+ if(res.status===403)return l("المفتاح لا يملك صلاحية الكتابة على هذا المستودع.","The token can't write to this repository.");
+ if(res.status===404)return l("لم نجد المستودع. تحقّق من الاسم ومن أن المفتاح يشمله.","Repository not found. Check the name and that the token includes it.");
+ return l("ردّ GitHub بخطأ ","GitHub answered with error ")+res.status;
+}
+async function ghCheck(repo,token){
+ const res=await ghFetch(`/repos/${repo}`,{token});
+ if(!res.ok)throw new Error(ghError(res));
+ const info=await res.json();
+ requireValue(info.private===true,l("هذا المستودع عام. اجعله خاصًا قبل أن ننسخ بياناتك إليه.","This repository is public. Make it private before we copy your data to it."));
+ return info;
+}
+async function ghRemote(){
+ const res=await ghFetch(ghPath(),{raw:true});
+ if(res.status===404)return {exists:false,entries:0};
+ if(!res.ok)throw new Error(ghError(res));
+ const text=await res.text();let data;
+ try{data=JSON.parse(text)}catch{throw new Error(l("الملف على GitHub ليس نسخة سليمة.","The file on GitHub is not a valid backup."))}
+ return {exists:true,text,entries:Array.isArray(data?.entries)?data.entries.length:0};
+}
+async function ghPut(content){
+ const c=ghConf();let sha=c.sha||"";
+ for(let attempt=0;attempt<2;attempt++){
+  if(!sha||attempt){const head=await ghFetch(ghPath(c));if(head.status===404)sha="";else if(head.ok)sha=(await head.json()).sha||"";else throw new Error(ghError(head))}
+  const res=await ghFetch(ghPath(c),{method:"PUT",body:{message:l("نسخة ","Backup ")+new Date().toISOString().slice(0,16).replace("T"," "),content:ghB64(content),...(sha?{sha}:{})}});
+  if(res.ok)return (await res.json())?.content?.sha||"";
+  if(res.status===409||res.status===422){sha="";continue}
+  throw new Error(ghError(res));
+ }
+ throw new Error(l("تعذّر تحديث النسخة على GitHub. حاول مرة أخرى.","Could not update the copy on GitHub. Try again."));
+}
+// Never upload over the GitHub copy from sample data, from unreadable data, or while a first link is waiting for a decision.
+async function ghBackup({force=false}={}){
+ if(demo||dataFault||!ghOn())return false;
+ if(ghBusy){ghAgain=true;return ghBusy}
+ ghBusy=(async()=>{
+  const c=ghConf();if(c.hold)return false;
+  const content=JSON.stringify(state,null,2),hash=ghHash(content);
+  if(!force&&c.hash===hash&&!c.pending)return false;
+  try{const sha=await ghPut(content);setGhConf({...ghConf(),sha,hash,at:Date.now(),pending:false,error:""});return true}
+  catch(err){setGhConf({...ghConf(),pending:true,error:err.message});throw err}
+ })();
+ try{return await ghBusy}finally{ghBusy=null;ghRefresh();if(ghAgain){ghAgain=false;scheduleBackup(2000)}}
+}
+function scheduleBackup(ms=15000){if(demo||!ghOn())return;clearTimeout(ghTimer);ghTimer=setTimeout(()=>{ghTimer=0;ghBackup().catch(()=>{})},ms)}
+function ghFlush(){if(demo||!ghOn())return;const c=ghConf();if(ghTimer||c.pending||c.hash!==ghHash(JSON.stringify(state,null,2))){clearTimeout(ghTimer);ghTimer=0;ghBackup().catch(()=>{})}}
+function ghAfterSave(replace){if(demo)return;if(replace){const c=ghConf();if(c.hold)setGhConf({...c,hold:false})}scheduleBackup()}
+function ghRefresh(){const s=$("ghStatus");if(s)s.innerHTML=ghStatusRows();else if(view==="settings"&&!$("sheet").open)render()}
+function ghLabel(){
+ if(!ghOn())return l("غير مفعّل","Off");const c=ghConf();
+ if(c.hold)return l("بانتظار قرارك","Waiting for you");
+ if(c.pending)return l("بانتظار الاتصال","Waiting to sync");
+ return c.at?ghTime(c.at):l("مفعّل","On");
+}
+function ghStatusRows(){
+ const c=ghConf(),line=(k,v,cls="")=>`<div class="row" style="cursor:default"><span class="row-main"><span class="row-title">${esc(k)}</span></span><span class="row-sub ${cls}" dir="auto">${esc(v)}</span></div>`;
+ return line(l("المستودع","Repository"),c.repo||"—")+line(l("آخر نسخة","Last copy"),c.at?ghTime(c.at):l("لم تُرفع بعد","Not uploaded yet"))+
+  (c.hold?line(l("الحالة","Status"),l("على GitHub نسخة أكبر من سجل هذا الجهاز","GitHub has a larger copy than this device"),"neg"):c.pending?line(l("الحالة","Status"),c.error||l("ستُرفع عند الاتصال","Will upload when online"),"neg"):"");
+}
+function openGitSetup(){
+ const c=ghConf(),on=ghOn();
+ const act=(action,icon,title,sub)=>`<button type="button" class="row" data-action="${action}"><span class="ico soft">${ic(icon)}</span><span class="row-main"><span class="row-title">${esc(title)}</span><span class="row-sub">${esc(sub)}</span></span></button>`;
+ formSheet(l("النسخ إلى GitHub","GitHub backup"),
+  `<p class="lead">${l("بعد كل تعديل تُرفع نسخة من سجلك إلى مستودع خاص في حسابك على GitHub، ويحفظ GitHub كل نسخة بتاريخها. إذا ضاع الهاتف أو حُذف التطبيق تستعيدها من هنا.","After each change a copy of your records goes to a private repository on your GitHub account, and GitHub keeps every version. If the phone is lost or the app is removed, restore it from here.")}</p>`+
+  (on?`<div class="inset" id="ghStatus" style="margin:0">${ghStatusRows()}</div>`:"")+
+  field(l("المستودع الخاص","Private repository"),`<input id="ghRepo" value="${esc(c.repo||"")}" placeholder="Archoday/masareef-data" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr">`)+
+  field(l("المفتاح","Token"),`<input id="ghToken" type="password" value="" placeholder="${on?l("محفوظ. اتركه فارغًا لإبقائه","Saved. Leave empty to keep it"):"github_pat_…"}" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr">`)+
+  `<p class="hint">${l("استخدم مفتاحًا دقيقًا (Fine-grained) لهذا المستودع وحده، بصلاحية Contents: Read and write. يبقى المفتاح على هذا الجهاز ولا يدخل في أي نسخة.","Use a fine-grained token for this repository only, with Contents: Read and write. The token stays on this device and is never part of a backup.")} <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">${l("أنشئ المفتاح","Create the token")}</a></p>`+
+  (on?`<div class="inset" style="margin:0">${act("gitRestore","backup",l("استعد من GitHub","Restore from GitHub"),l("تستبدل سجل هذا الجهاز بآخر نسخة بعد تأكيدك","Replaces this device's records with the latest copy after you confirm"))}${act("gitOff","close",l("أوقف النسخ","Turn off backup"),l("يُحذف المفتاح من الجهاز، وتبقى النسخ على GitHub","Removes the token from this device; copies on GitHub stay"))}</div>`:""),
+  ()=>saveGitSetup(),on?l("احفظ وانسخ الآن","Save and back up now"):l("فعّل النسخ","Turn on backup"),
+  on?"":button("close",l("إلغاء","Cancel"),"","btn ghost"));
+}
+async function saveGitSetup(){
+ requireValue(!demo,l("اخرج من وضع التجربة أولًا.","Leave sample mode first."));
+ requireValue(!dataFault,l("استعد نسخة سليمة أولًا، ثم فعّل النسخ.","Restore a valid backup first, then turn this on."));
+ const c=ghConf(),repo=ghRepo($("ghRepo").value),token=$("ghToken").value.trim()||c.token||"";
+ requireValue(repo,l("اكتب المستودع بصيغة الحساب/الاسم، مثل Archoday/masareef-data.","Enter the repository as owner/name, like Archoday/masareef-data."));
+ requireValue(token,l("الصق المفتاح من GitHub.","Paste the token from GitHub."));
+ requireValue(!/\s/.test(token),l("المفتاح فيه مسافة. انسخه من جديد.","The token contains a space. Copy it again."));
+ await ghCheck(repo,token);
+ const same=c.repo===repo&&c.at;
+ setGhConf({repo,token,sha:same?c.sha:"",hash:same?c.hash:"",at:same?c.at:0,pending:false,error:"",hold:false});
+ if(!same){
+  const remote=await ghRemote();
+  if(remote.exists&&remote.entries>state.entries.length){setGhConf({...ghConf(),hold:true});return openGitHold(remote)}
+ }
+ await ghBackup({force:true});closeSheet();render();toast(l("نُسخ سجلك إلى GitHub","Your records were copied to GitHub"));
+}
+function openGitHold(remote){
+ openSheet(l("نسخة على GitHub","Copy on GitHub"),
+  `<p class="lead">${l("على GitHub نسخة فيها ","GitHub has a copy with ")}<b class="num">${remote.entries}</b>${l(" حركة، وهذا الجهاز فيه "," transactions, and this device has ")}<b class="num">${state.entries.length}</b>.</p><p class="hint">${l("أوقفنا النسخ حتى لا تُستبدل. استعدها أولًا إن كانت هي سجلك.","Backup is paused so it isn't replaced. Restore it first if it is your record.")}</p>
+  <div class="inset" style="margin:0"><button type="button" class="row" data-action="gitForce"><span class="ico soft">${ic("swap")}</span><span class="row-main"><span class="row-title">${l("استبدلها بسجل هذا الجهاز","Replace it with this device")}</span><span class="row-sub">${l("تبقى النسخة القديمة في سجل GitHub","The old copy stays in GitHub's history")}</span></span></button></div>
+  <div class="sheet-foot">${button("gitRestore",l("استعد من GitHub","Restore from GitHub"),"backup","btn primary")}</div>`);
+}
+async function gitRestore(){
+ requireValue(!demo,l("اخرج من وضع التجربة أولًا.","Leave sample mode first."));
+ const r=await ghRemote();requireValue(r.exists,l("لا توجد نسخة على GitHub بعد.","There is no copy on GitHub yet."));
+ await restoreFromFile(new File([r.text],GH_FILE,{type:"application/json"}));
+}
+async function gitForce(){
+ setGhConf({...ghConf(),hold:false});await ghBackup({force:true});closeSheet();render();toast(l("نُسخ سجل هذا الجهاز إلى GitHub","This device's records were copied to GitHub"));
+}
+function gitOff(){clearTimeout(ghTimer);ghTimer=0;setGhConf(null);closeSheet();render();toast(l("أُوقف النسخ وحُذف المفتاح من الجهاز. النسخ على GitHub تبقى.","Backup is off and the token is removed. The copies on GitHub stay."))}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")ghFlush()});
+window.addEventListener("pagehide",()=>ghFlush());
+window.addEventListener("online",()=>{if(ghConf().pending)ghBackup().catch(()=>{})});
+
 // ---------- shell ----------
 
 // ---------- home: one number and recent activity ----------
@@ -2901,7 +3032,7 @@ async function updateState(change,{replace=false}={}){
   const latest=demo||(replace&&dataFault)?state:readStored();
   const next=change(clone(latest));validate(next);next.revision=Math.max(latest.revision,next.revision)+1;
   if(!demo){try{localStorage.setItem(STORAGE,JSON.stringify(next))}catch{throw new Error(l("تعذّر الحفظ على الجهاز. تأكّد من مساحة التخزين والصلاحيات.","Unable to save on this device. Check your storage space and permissions."))}}
-  state=next;if(replace&&!demo)dataFault="";render();
+  state=next;if(replace&&!demo)dataFault="";render();ghAfterSave(replace);
  };
  if(!demo&&navigator.locks)await navigator.locks.request(STORAGE,mutate);else mutate();
 }
@@ -3303,6 +3434,7 @@ Object.assign(commands,{aiCancel:()=>cancelCloud(),multiOpen:()=>{const v=$("phr
  openLocalAI:()=>openLocalAI(),
  localAiOn:async()=>{const m=document.querySelector('input[name="localModel"]:checked')?.value||LOCAL_MODELS[0][0];try{await loadLocalAI(m);toast(l("الذكاء الاصطناعي جاهز على جهازك","On-device AI is ready"))}catch{paintLocalStatus()}},
  localAiOff:async()=>{await localOff();closeSheet();render();toast(l("أُوقف وحُذف التحميل","Turned off and download deleted"))}});
+Object.assign(commands,{gitSetup:()=>openGitSetup(),gitRestore:()=>gitRestore(),gitForce:()=>gitForce(),gitOff:()=>gitOff()});
 $("sheet").addEventListener("close",()=>{multi=null;aiDraft=null});
 document.addEventListener("input",ev=>{const t=ev.target;if(t?.dataset?.k!=="name")return;const row=t.closest('.prow[data-list="fixed"],.prow[data-list="spend"]'),hint=row?.nextElementSibling;if(hint?.classList.contains("plink"))hint.innerHTML=lineSource(t.value)});
 document.addEventListener("change",ev=>{if(multi&&ev.target?.dataset?.mcat!==undefined){syncMulti();paintMulti();$(ev.target.id)?.focus({preventScroll:true})}});
@@ -3354,7 +3486,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 reloadReal();
 document.body.classList.add("launch");setTimeout(()=>document.body.classList.remove("launch"),1400);
 if(location.hash==="#demo")toggleDemo(true);else render();
-if(location.hash!=="#demo")loadHousePlan();
+if(location.hash!=="#demo"){loadHousePlan();scheduleBackup(4000)}
 if("serviceWorker" in navigator&&["http:","https:"].includes(location.protocol)){
  navigator.serviceWorker.register("./sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{offlineReady=true;if(view==="settings")render()}).catch(()=>{offlineReady=false});
 }
