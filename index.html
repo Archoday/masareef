@@ -125,7 +125,7 @@ input,textarea{caret-color:var(--accent)}
 .error{color:var(--over);font-size:var(--t-foot);margin-top:var(--s3)}.error:empty{display:none}
 
 /* ---------- shell ---------- */
-.app{max-width:560px;margin-inline:auto;overflow-x:clip;padding:0 0 calc(var(--tab-h) + 32px + env(safe-area-inset-bottom));padding-inline:max(0px,env(safe-area-inset-left)) max(0px,env(safe-area-inset-right))}
+.app{max-width:560px;margin-inline:auto;overflow-x:clip;padding:0 0 calc(var(--tab-h) + 88px + env(safe-area-inset-bottom));padding-inline:max(0px,env(safe-area-inset-left)) max(0px,env(safe-area-inset-right))}
 .navbar{position:sticky;top:0;z-index:20;height:calc(var(--nav-h) + env(safe-area-inset-top));padding:env(safe-area-inset-top) var(--gutter) 0;display:grid;grid-template-columns:var(--tap) 1fr var(--tap);align-items:center;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(20px);backdrop-filter:saturate(1.8) blur(20px);box-shadow:0 .5px 0 transparent;transition:box-shadow var(--d-fast) var(--ease-out)}
 .navbar.scrolled{box-shadow:0 .5px 0 var(--hair)}
 .nav-title{grid-column:2;text-align:center;font-size:var(--t-headline);font-weight:var(--w-semi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translateY(4px);transition:opacity var(--d-fast) var(--ease-out),transform var(--d-fast) var(--ease-out)}
@@ -627,6 +627,13 @@ details.more #when,details.more .field input,details.more .field textarea,detail
 .chg.edit .chg-k{color:var(--near);background:var(--near-tint)}.chg.delete .chg-k{color:var(--over);background:var(--over-tint)}.chg.delete b{text-decoration:line-through}
 .chg-m{flex:1;display:grid;font-size:var(--t-sub)}.chg-m small{font-size:var(--t-foot);color:var(--muted);overflow-wrap:anywhere}.chg-m .chg-w{color:var(--near)}
 .chg-ok{font-size:var(--t-sub);font-weight:600;color:var(--accent);margin-inline-end:var(--s2)}
+.fab{position:fixed;z-index:29;inset-inline-start:max(16px,calc(50% - 264px));bottom:calc(var(--tab-h) + 14px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--ink);color:#fff;box-shadow:0 8px 22px rgba(10,20,14,.28);transition:transform var(--d-press)}
+.fab:active{transform:scale(.94)}.fab[hidden]{display:none}.fab .ic{width:30px;height:30px;stroke-width:1.6}
+.fab.new::after{content:"";position:absolute;top:2px;inset-inline-end:2px;width:13px;height:13px;border-radius:50%;background:var(--over-fill);border:2px solid var(--bg)}
+#chat{padding:0 var(--gutter)}.chat-hi{display:grid;gap:var(--s3);justify-items:start}.chat-hi p{margin:0;color:var(--ink-2);line-height:1.8}
+.composer{position:sticky;bottom:0;background:var(--bg);padding:var(--s2) var(--gutter) max(var(--s3),env(safe-area-inset-bottom));margin-top:var(--s3)}.composer .error{margin:0 0 var(--s2)}.composer .error:empty{display:none}
+.composer .ask-row input{background:var(--cell);border:1px solid var(--hair);min-width:0}.composer .qa-a,.sheet .qa-a{background:var(--cell)}.sheet .chgs{background:var(--cell)}.composer button:disabled{opacity:.4}
+.mic-btn{flex:none;color:var(--accent);background:var(--accent-tint)}.talk-wave{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:2px;height:32px;overflow:hidden}.talk-wave i{flex:none;width:3px;border-radius:2px;background:var(--accent)}
 .ask-chips{margin-bottom:var(--s3)}
 .ask-chips .chip{font-size:var(--t-foot);min-height:var(--tap)}
 .ask-row{display:flex;gap:var(--s2);align-items:center}
@@ -809,6 +816,7 @@ details.more[open]>.fields,.catedit[open]>.chips{animation:rise 220ms var(--ease
  <div id="notices"></div>
  <main id="view"></main>
 </div>
+<button type="button" class="fab" id="fab" data-action="openChat" aria-label="تحدّث مع المساعد"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 20l1.6-4.4A7.5 7.5 0 1 1 20 11.5zM12.5 8l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg></button>
 <nav class="tabbar" id="tabbar"></nav>
 <dialog class="sheet" id="sheet" aria-labelledby="sheetTitle" tabindex="-1"><div class="sheet-head"><button type="button" class="sheet-cancel" data-action="close" id="sheetClose">إلغاء</button><h2 id="sheetTitle"></h2></div><div class="sheet-body" id="sheetBody"></div></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
@@ -1745,7 +1753,7 @@ function render(){
  $("sheetClose").textContent=l("إلغاء","Cancel");
  document.title=TAB_TITLES()[view]+(view==="home"?"":" · "+l("مصاريف البيت","Household Expenses"));
  const h1=document.querySelector(".large-title h1");$("navTitle").textContent=h1?h1.textContent:TAB_TITLES()[view];
- syncNavbar();wireHero();animateNumbers();syncSegs();markSeen();
+ syncNavbar();wireHero();animateNumbers();syncSegs();markSeen();paintChat();
 }
 function topBar(){
  const settings=view==="settings";
@@ -2272,16 +2280,77 @@ function assistTurn(x){
  const dels=x.changes.filter(c=>c.type==="delete").length;
  return `<div class="qa" id="qa${x.id}"><p class="qa-q">${esc(x.q)}</p>${x.busy?`<div class="thinking" role="status">${ic("spark")}<span>${l(`${cloudName()} يقرأ أرقامك…`,`${cloudName()} is reading your numbers…`)}</span></div><div>${button("aiCancel",l("إلغاء","Cancel"),"close","btn ghost small")}</div>`:`${x.error?`<p class="error" role="alert">${esc(x.error)}</p>`:""}${x.a?`<p class="qa-a">${x.error?`<small>${l("من حساب التطبيق:","From the app’s own sums:")}</small> `:""}${esc(x.a)}</p>`:""}${x.hint?`<p class="hint">${esc(x.hint)}</p>${button("aiSetup",l("فعّل الذكاء الاصطناعي","Turn on AI"),"spark","btn soft small")}`:""}${x.changes.length?`<ul class="chgs">${x.changes.map(changeRow).join("")}</ul><div>${x.applied?`<span class="chg-ok">${l("نُفّذ","Applied")}</span> ${button("agentUndo",l("تراجع","Undo"),"","btn ghost small",`data-id="${x.id}"`)}`:button("agentRun",dels?l("نفّذ، ومعه الحذف","Apply, including deletion"):l("نفّذ","Apply"),"","btn primary small"+(dels?" danger-fill":""),`data-id="${x.id}"`)}</div>`:""}${x.skipped?`<p class="hint">${l("تجاهلت اقتراحًا لا يقبله السجل، مثل تاريخ قادم أو رصيد لا يكفي.","A proposal the records can’t accept was left out, such as a future date or too low a balance.")}</p>`:""}`}</div>`;
 }
+// ---------- the chat sheet, opened from the floating button on any page ----------
+const TALK_MAX=60;
+let talk=null,talkSeq=0,chatNew=false;   // talk: null | {stage:"wait"|"on"|"busy",mic}
+const chatOpen=()=>$("sheet").open&&!!$("chat");
+const canTalk=()=>cloudProvider()==="gemini"&&online()&&!!navigator.mediaDevices?.getUserMedia&&!!window.MediaRecorder;
+function openChat(){
+ chatNew=false;openSheet(l("المساعد","Assistant"),`<div id="chat"></div><div class="composer"><p class="error" id="formError" role="alert"></p><div id="composer"></div></div>`);
+ paintChat();paintComposer();chatEnd();
+}
+function chatEnd(){requestAnimationFrame(()=>{const b=$("sheetBody");if(chatOpen())b.scrollTop=b.scrollHeight})}
+function paintChat(){
+ const fab=$("fab");fab.hidden=view==="settings";fab.setAttribute("aria-label",l("تحدّث مع المساعد","Talk to the assistant"));fab.classList.toggle("new",chatNew);
+ if(!chatOpen())return;$("sheetClose").textContent=l("إغلاق","Close");
+ const list=assistLog.filter(x=>x.demo===demo),start=!hasSalary();
+ $("chat").innerHTML=list.length?`<div class="qa-log">${list.map(assistTurn).join("")}</div>`:start?`<div class="empty">${tileIcon("spark")}<p>${l("أعمل من أرقامك، وهي تبدأ من أول راتب تسجّله. حتى ذلك الحين جرّبني على بيانات تجريبية.","I work from your numbers, and they start with your first salary. Until then, try me on sample data.")}</p>${button("chatDemo",l("جرّب على بيانات تجريبية","Try with sample data"),"play","btn primary small")}</div>`:
+ `<div class="chat-hi"><p>${cloudOn()?l("اسألني عن مصاريفك، أو قل لي ماذا أسجّل أو أعدّل أو أحذف. لا أحفظ شيئًا قبل موافقتك.","Ask about your spending, or tell me what to record, edit or delete. I save nothing until you approve."):l("أجيب عن هذه الأسئلة من أرقامك دون إنترنت. لأفهم كلامك وأسجّل عنك، فعّل الذكاء الاصطناعي.","I answer these from your numbers, offline. To understand free speech and record for you, turn on AI.")}</p>${cloudOn()?"":button("aiSetup",l("فعّل الذكاء الاصطناعي","Turn on AI"),"spark","btn soft small")}<div class="chips ask-chips">${ASK_SUGGESTIONS().map(q=>`<button type="button" class="chip" data-action="assist" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div></div>`;
+ const send=$("chatSend");if(send)send.disabled=assistBusy();const mic=$("chatMic");if(mic)mic.disabled=assistBusy();
+}
+function paintComposer(){
+ const box=$("composer");if(!box)return;const typed=$("assistQ")?.value||"";
+ box.innerHTML=talk?.stage==="busy"?`<div class="thinking" role="status">${ic("mic")}<span>${l("أكتب ما قلته…","Writing what you said…")}</span></div>`:talk?`<div class="ask-row talk"><button type="button" class="icon-btn" data-action="talkCancel" aria-label="${l("ألغِ التسجيل","Cancel recording")}">${ic("close")}</button><span class="num" id="talkTime" dir="ltr">0:00</span><span class="talk-wave" id="talkWave" aria-hidden="true"></span><span class="sr" role="status">${l("أسمعك","Listening")}</span><button type="button" class="send" data-action="talkSend" aria-label="${l("أرسل ما قلته","Send what I said")}">${ic("chev")}</button></div>`:
+ `<div class="ask-row"><label class="sr" for="assistQ">${l("سؤالك أو طلبك","Your question or request")}</label><input id="assistQ" type="text" dir="auto" enterkeyhint="send" autocomplete="off" maxlength="400" placeholder="${cloudOn()?l("سجّل 50 بنزين أمس","Record 50 fuel yesterday"):l("اسأل عن مصاريفك","Ask about your spending")}"><button type="button" class="icon-btn mic-btn" id="chatMic" data-action="talkStart" aria-label="${l("تكلّم","Speak")}">${ic("mic")}</button><button type="button" class="send" id="chatSend" data-action="assist" aria-label="${l("أرسل","Send")}">${ic("chev")}</button></div>`;
+ if($("assistQ"))$("assistQ").value=typed;if(assistBusy())for(const id of["chatMic","chatSend"])if($(id))$(id).disabled=true;
+}
+function chatError(m){if($("formError")&&chatOpen())$("formError").textContent=m;else if(m)toast(m)}
+function talkStop(){const t=talk;talk=null;t?.mic?.cancel()}
+async function talkStart(){
+ chatError("");
+ if(!canTalk()){$("assistQ")?.focus();chatError(cloudProvider()==="gemini"?l("التسجيل يحتاج إنترنت. استعمل ميكروفون لوحة المفاتيح.","Recording needs internet. Use the keyboard’s microphone."):l("لتحكي مباشرة فعّل Gemini. الآن استعمل ميكروفون لوحة المفاتيح.","Turn on Gemini to speak here. For now use the keyboard’s microphone."));return}
+ const me=talk={stage:"wait",id:++talkSeq};paintComposer();
+ try{
+  const mic=await openMic((s,v)=>{if(talk!==me)return;const t=$("talkTime"),w=$("talkWave");if(t)t.textContent=Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");if(w){w.append(Object.assign(document.createElement("i"),{style:`height:${4+v*26}px`}));if(w.children.length>60)w.firstChild.remove()}},TALK_MAX,()=>talkSend().catch(e=>chatError(e.message)));
+  if(talk!==me){mic.cancel();return}me.mic=mic;me.stage="on";
+ }catch{if(talk!==me)return;talk=null;paintComposer();chatError(l("لم يُسمح بالميكروفون. اسمح به من إعدادات الآيفون، أو اكتب هنا.","The microphone wasn’t allowed. Allow it in iPhone settings, or type here."))}
+}
+async function talkSend(){
+ const me=talk;if(!me||me.stage!=="on")return;me.stage="busy";const blob=await me.mic.stop();me.mic=null;if(talk!==me)return;paintComposer();let text="";
+ try{
+  const c=aiConf(),prompt="اكتب كلام المتحدث كما قاله حرفيًا، بلهجته، دون شرح أو ترجمة أو جواب عن سؤاله. اكتب الأعداد بالأرقام (خمسين = 50، ميتين وخمسين = 250، ألف ونص = 1500). الكلام عن مصاريف بيت في الإمارات. إن لم تسمع كلامًا واضحًا فاكتب: [صمت]";
+  text=await geminiCall(c.glite||c.gmodel||G_DEFAULTS.lite,{contents:[{role:"user",parts:[{text:prompt},{inline_data:{mime_type:"audio/wav",data:await toWav(blob)}}]}],generationConfig:{temperature:0,maxOutputTokens:2048}},c.gkey,c.gmodel||G_DEFAULTS.flash,25000);
+ }catch(err){if(talk!==me)return;talk=null;paintComposer();chatError(err.message);return}
+ if(talk!==me)return;talk=null;paintComposer();text=text.trim().slice(0,600);
+ if(!text||/\[?صمت\]?$/.test(text)){chatError(l("لم أسمع كلامًا واضحًا. حاول مرة أخرى.","I couldn’t hear clear speech. Try again."));return}
+ await commands.assist({dataset:{},said:text});
+}
+// ---------- talking to the assistant: a short recording, turned into text by Gemini ----------
+async function openMic(onLevel,limit,onLimit){
+ const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[],t0=Date.now();
+ const type=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+ const mr=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),audioBitsPerSecond:48000});mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);mr.start(500);
+ let ac=null,an=null;try{ac=new (window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=256;ac.createMediaStreamSource(stream).connect(an)}catch{}
+ const buf=new Uint8Array(128),tm=setInterval(()=>{const s=(Date.now()-t0)/1000;let v=0;if(an){an.getByteTimeDomainData(buf);v=Math.min(1,Math.max(...buf.map(x=>Math.abs(x-128)))/50)}onLevel(s,v);if(s>=limit)onLimit()},110);
+ const end=()=>{clearInterval(tm);ac?.close?.();stream.getTracks().forEach(t=>t.stop())};
+ return {cancel(){if(mr.state!=="inactive")mr.stop();end()},async stop(){if(mr.state!=="inactive")await new Promise(ok=>{mr.onstop=ok;mr.stop()});end();return new Blob(chunks,{type:mr.mimeType||"audio/mp4"})}};
+}
+// any recording → 16 kHz mono WAV, a format Gemini documents
+async function toWav(blob){
+ const AC=window.AudioContext||window.webkitAudioContext,c=new AC(),b=await c.decodeAudioData(await blob.arrayBuffer());c.close();
+ const o=new OfflineAudioContext(1,Math.ceil(b.duration*16000),16000),s=o.createBufferSource();s.buffer=b;s.connect(o.destination);s.start();
+ const d=(await o.startRendering()).getChannelData(0),v=new DataView(new ArrayBuffer(44+d.length*2)),w=(p,t)=>[...t].forEach((x,i)=>v.setUint8(p+i,x.charCodeAt(0)));
+ w(0,"RIFF");v.setUint32(4,36+d.length*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,d.length*2,true);
+ for(let i=0;i<d.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);
+ const u=new Uint8Array(v.buffer);let out="";for(let i=0;i<u.length;i+=32768)out+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(out);
+}
 function assistantView(book,c){
  const notes=assistantNotes(book,c),conf=aiConf();
  const toneIcon={over:"var(--over)",near:"var(--near)",good:"var(--accent)",info:"var(--c-fixed)"};
  const noteHtml=notes.length?notes.slice(0,6).map(n=>`<div class="anote ${n.tone}"><span class="anote-ic" style="--tone:${toneIcon[n.tone]}">${ic(n.icon)}</span><div class="anote-main"><p class="anote-title">${esc(n.title)}</p><p class="anote-body">${esc(n.body)}</p>${n.action?`<div class="anote-act">${n.action}</div>`:""}</div></div>`).join(""):`<p class="hint">${l("سجّل بعض المصاريف وسأبدأ بملاحظاتي.","Record a few expenses and I’ll start noticing things.")}</p>`;
- const log=assistLog.filter(x=>x.demo===demo).map(assistTurn).join("");
- // talking to the assistant comes first, then the AI analysis, then the instant on-device notes
+ // the chat itself opens from the floating button; this tab keeps the AI analysis and the instant on-device notes
  const ai=cloudOn(conf)?adviceView(book,c,snapshot(state,book,c)):sec(l("تحليل بالذكاء الاصطناعي","AI analysis"),`<div class="ai-start"><p>${l("فعّل Gemini، وهو مجاني، أو Claude ليقرأ أرقام دورتك كاملة ويعطيك أهم ما يجب أن تنتبه له وخطوة تفعلها الآن.","Turn on Gemini (free) or Claude to read your whole cycle and tell you what matters most and one step to take now.")}</p>${button("aiSetup",l("فعّل الذكاء الاصطناعي","Turn on AI"),"spark","btn primary")}</div>`,{pad:true});
- const talk=sec(l("اسأل أو اطلب","Ask or tell"),`${log?`<div class="qa-log" id="qaLog">${log}</div>`:""}<div class="chips ask-chips">${ASK_SUGGESTIONS().map(q=>`<button type="button" class="chip" data-action="assist" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
- <div class="ask-row"><label class="sr" for="assistQ">${l("سؤالك أو طلبك","Your question or request")}</label><input id="assistQ" type="text" dir="auto" enterkeyhint="send" autocomplete="off" maxlength="400" placeholder="${cloudOn(conf)?l("مثل: سجّل 50 بنزين أمس","e.g. Record 50 fuel yesterday"):l("اسأل عن مصاريفك…","Ask about your spending…")}"><button type="button" class="send" data-action="assist" aria-label="${l("أرسل","Send")}" ${assistBusy()?"disabled":""}>${ic("chev")}</button></div>`,{pad:true,caption:cloudOn(conf)?l("يقترح الإضافة والتعديل والحذف، ولا يُحفظ شيء قبل موافقتك.","It proposes additions, edits and deletions. Nothing is saved until you approve."):""});
- return talk+ai+sec(l("ملاحظات سريعة","Quick notes"),noteHtml,{caption:l("من أرقامك مباشرة، على هذا الجهاز، دون إنترنت.","Straight from your numbers, on this device, offline.")});
+ return ai+sec(l("ملاحظات سريعة","Quick notes"),noteHtml,{caption:l("من أرقامك مباشرة، على هذا الجهاز، دون إنترنت.","Straight from your numbers, on this device, offline.")});
 }
 // one line on Home: the most useful thing the assistant noticed
 function assistantTip(book,c){
@@ -2970,7 +3039,7 @@ const TAB_ORDER=["home","ledger","budget","insights","settings"];
 let enterTimer=0,sheetTimer=0;
 function playEnter(dir="fwd"){const v=$("view");v.dataset.dir=dir;v.classList.remove("enter");void v.offsetWidth;v.classList.add("enter");clearTimeout(enterTimer);enterTimer=setTimeout(()=>v.classList.remove("enter"),900)}
 function openSheet(title,body,submit=null){
- stopDictation();const d=$("sheet");clearTimeout(sheetTimer);d.classList.remove("closing");sheetSubmit=submit;$("sheetTitle").textContent=title;$("sheetBody").innerHTML=body;
+ stopDictation();const d=$("sheet");clearTimeout(sheetTimer);d.classList.remove("closing");sheetSubmit=submit;talkStop();$("sheetClose").textContent=l("إلغاء","Cancel");$("sheetTitle").textContent=title;$("sheetBody").innerHTML=body;
  if(!d.open)d.showModal();else{const sb=$("sheetBody");sb.classList.remove("swap");void sb.offsetWidth;sb.classList.add("swap")}
  $("sheetBody").scrollTop=0;syncSegs($("sheet"));
  if(document.activeElement===$("sheetClose")||!d.contains(document.activeElement))d.focus({preventScroll:true});
@@ -3549,9 +3618,11 @@ const commands={
 Object.assign(commands,{pickTransfer:b=>{draft.kind=b.dataset.id;draft.acct=b.dataset.acct||"";paintTransfer()},
  budgetEdit:()=>openPlanEditor(),budgetSuggest:()=>openPlanEditor(),applyPlanBudgets:()=>openPlanEditor()});
 Object.assign(commands,{agentRun:b=>agentRun(Number(b.dataset.id)),agentUndo:b=>agentUndo(Number(b.dataset.id)),
- assist:async b=>{const p=askAssistant(b.dataset.q||$("assistQ")?.value,!!b.dataset.q);if(!assistBusy())render();const see=()=>requestAnimationFrame(()=>{const q=[...document.querySelectorAll(".qa")].at(-1);q&&q.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})});see();await p;see()},
+ assist:async b=>{const q=b.said||b.dataset.q||$("assistQ")?.value;if(!String(q||"").trim()||assistBusy())return;chatError("");if(!b.dataset.q&&!b.said&&$("assistQ"))$("assistQ").value="";
+  const p=askAssistant(q,!!b.dataset.q);if(!assistBusy())render();chatEnd();await p;if(!chatOpen()){chatNew=true}render();chatEnd()},
+ openChat,talkStart,talkSend,talkCancel:()=>{talkStop();paintComposer()},chatDemo:()=>{toggleDemo(true);setTimeout(openChat,260)},
  openAssistant:()=>{insightTab="advice";navigate("insights")}});
-document.addEventListener("keydown",ev=>{if(ev.target&&ev.target.id==="assistQ"&&ev.key==="Enter"&&!ev.isComposing){ev.preventDefault();commands.assist({dataset:{}}).catch(err=>issue(err.message))}});
+document.addEventListener("keydown",ev=>{if(ev.target&&ev.target.id==="assistQ"&&ev.key==="Enter"&&!ev.isComposing){ev.preventDefault();commands.assist({dataset:{}}).catch(err=>chatError(err.message))}});
 Object.assign(commands,{back:()=>navigate(prevView&&prevView!=="settings"?prevView:"home"),aiSetup:()=>openAiSetup(),
  aiAsk:b=>{const q=(b.dataset.q||$("aiQ")?.value||"").trim();requireValue(q,l("اكتب سؤالك أولًا.","Write your question first."));return askAI(q)}});
 Object.assign(commands,{aiCancel:()=>cancelCloud(),multiOpen:()=>{const v=$("phrase").value.trim();openMulti(v,multiPre&&multiPre.text===v?multiPre.items:null)},
@@ -3599,7 +3670,7 @@ document.addEventListener("input",ev=>{
  if(t.id==="chartDay"){selectChartDay(t);return}
  if(t.id==="ledgerSearch"){ledgerFilter.search=t.value;displayLimit=60;refreshLedgerList()}
 });
-$("sheet").addEventListener("close",()=>{stopDictation();sheetSubmit=null});
+$("sheet").addEventListener("close",()=>{stopDictation();talkStop();sheetSubmit=null;if($("chat"))$("sheetBody").innerHTML="";paintChat()});
 $("sheet").addEventListener("click",ev=>{if(ev.target===$("sheet"))closeSheet()});
 function changeLanguage(){
  language=l("en","ar");try{localStorage.setItem(LANGUAGE_KEY,language)}catch{}
